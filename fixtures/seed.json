@@ -1,0 +1,192 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "op01",
+      "password": "op01",
+      "display_name": "拉管一线甲班",
+      "role": "operator",
+      "active": 1,
+      "created_at": "2026-04-01T08:00:00Z"
+    },
+    {
+      "id": 2,
+      "username": "qc02",
+      "password": "qc02",
+      "display_name": "质检乙班",
+      "role": "inspector",
+      "active": 1,
+      "created_at": "2026-04-01T08:00:00Z"
+    }
+  ],
+  "maint_plates": [
+    {
+      "id": 1,
+      "plate_code": "MP-L2",
+      "furnace_lane": "二号线",
+      "reason": "辐射屏更换",
+      "placed_at": "2026-04-02T02:00:00Z",
+      "lifted_at": null,
+      "active": 1
+    }
+  ],
+  "kiln_slots": [
+    {
+      "id": 1,
+      "slot_code": "K-A01",
+      "zone": "退火一段",
+      "capacity_tubes": 120,
+      "occupied_count": 48,
+      "cooling_lane": 0,
+      "lock_token": null,
+      "lock_owner": null,
+      "lock_expires_at": null
+    },
+    {
+      "id": 2,
+      "slot_code": "K-C03",
+      "zone": "冷却段",
+      "capacity_tubes": 80,
+      "occupied_count": 12,
+      "cooling_lane": 1,
+      "lock_token": null,
+      "lock_owner": null,
+      "lock_expires_at": null
+    }
+  ],
+  "furnace_runs": [
+    {
+      "id": 1,
+      "run_code": "FR-20260403-0001",
+      "furnace_lane": "一号线",
+      "target_celsius": 1210,
+      "actual_peak_celsius": 1213.5,
+      "draw_speed_mm_min": 14.5,
+      "batch_status": "active",
+      "maint_plate_on": 0,
+      "opened_at": "2026-04-03T06:00:00Z",
+      "closed_at": null,
+      "operator_id": 1,
+      "notes": "硼硅常规规格"
+    },
+    {
+      "id": 2,
+      "run_code": "FR-20260402-0099",
+      "furnace_lane": "一号线",
+      "target_celsius": 1195,
+      "actual_peak_celsius": 1198,
+      "draw_speed_mm_min": 12,
+      "batch_status": "closed",
+      "maint_plate_on": 0,
+      "opened_at": "2026-04-02T14:00:00Z",
+      "closed_at": "2026-04-02T22:00:00Z",
+      "operator_id": 1,
+      "notes": "已结批"
+    }
+  ],
+  "anneal_curves": [
+    {
+      "id": 1,
+      "run_id": 1,
+      "segment_no": 1,
+      "hold_minutes": 45,
+      "setpoint_celsius": 560,
+      "cool_rate_c_per_min": 0.8,
+      "segment_status": "logged",
+      "fan_feedback_ok": 1,
+      "logged_to_kiln": 1
+    },
+    {
+      "id": 2,
+      "run_id": 1,
+      "segment_no": 2,
+      "hold_minutes": 30,
+      "setpoint_celsius": 480,
+      "cool_rate_c_per_min": 0.5,
+      "segment_status": "running",
+      "fan_feedback_ok": 1,
+      "logged_to_kiln": 0
+    },
+    {
+      "id": 3,
+      "run_id": 1,
+      "segment_no": 3,
+      "hold_minutes": 20,
+      "setpoint_celsius": 420,
+      "cool_rate_c_per_min": 0.3,
+      "segment_status": "pending",
+      "fan_feedback_ok": 1,
+      "logged_to_kiln": 0
+    }
+  ],
+  "wall_gauges": [
+    {
+      "id": 1,
+      "sample_tube_no": "ST-4401",
+      "kiln_slot_code": "K-A01",
+      "measured_mm": 1.42,
+      "gauge_reading_ok": 1,
+      "sample_returned": 1,
+      "inspected_at": "2026-04-03T09:30:00Z",
+      "inspector_id": 2,
+      "remark": "首检"
+    },
+    {
+      "id": 2,
+      "sample_tube_no": "ST-4408",
+      "kiln_slot_code": "K-A01",
+      "measured_mm": null,
+      "gauge_reading_ok": 0,
+      "sample_returned": 0,
+      "inspected_at": "2026-04-03T10:00:00Z",
+      "inspector_id": 2,
+      "remark": "空读待复测"
+    }
+  ],
+  "ship_lots": [
+    {
+      "id": 1,
+      "lot_code": "LOT-20260403-0001",
+      "run_id": 1,
+      "slot_id": 1,
+      "in_tube_count": 48,
+      "out_tube_count": null,
+      "stress_checked": 0,
+      "stamp_applied": 0,
+      "trial_batch": 0,
+      "retail_tag": "hold",
+      "ship_status": "in_kiln",
+      "wrong_ship_flag": 0,
+      "disposition": null,
+      "updated_at": "2026-04-03T07:00:00Z"
+    },
+    {
+      "id": 2,
+      "lot_code": "LOT-TRIAL-0002",
+      "run_id": 2,
+      "slot_id": 2,
+      "in_tube_count": 12,
+      "out_tube_count": 12,
+      "stress_checked": 1,
+      "stamp_applied": 1,
+      "trial_batch": 1,
+      "retail_tag": "hold",
+      "ship_status": "stamped",
+      "wrong_ship_flag": 0,
+      "disposition": null,
+      "updated_at": "2026-04-02T23:00:00Z"
+    }
+  ],
+  "stress_stamps": [
+    {
+      "id": 1,
+      "lot_id": 2,
+      "stress_mpa": 68.5,
+      "prefill_blocked": 0,
+      "stamped_at": "2026-04-02T23:10:00Z",
+      "stamper_id": 2
+    }
+  ],
+  "shadow_holds": [],
+  "mutex_events": []
+}

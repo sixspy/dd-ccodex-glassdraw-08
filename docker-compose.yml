@@ -1,0 +1,9 @@
+services:
+  glassdraw:
+    build: .
+    ports:
+      - "13618:13411"
+    volumes:
+      - ./data:/data
+    environment:
+      GLASSDRAW_DB: /data/glassdraw.db

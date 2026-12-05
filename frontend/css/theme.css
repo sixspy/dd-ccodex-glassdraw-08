@@ -1,0 +1,269 @@
+:root {
+  --steel-50: #eef4f8;
+  --steel-100: #d9e6f0;
+  --steel-200: #b3ccdf;
+  --steel-400: #5a8fb0;
+  --steel-600: #3a6d8c;
+  --steel-800: #25455a;
+  --accent: #2d8f7b;
+  --danger: #c0392b;
+  --warn: #d68910;
+  --sidebar-w: 220px;
+  --radius: 8px;
+  --shadow: 0 2px 10px rgba(37, 69, 90, 0.12);
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(145deg, var(--steel-50), #f8fbfd 40%, var(--steel-100));
+  color: var(--steel-800);
+  min-height: 100vh;
+}
+
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: var(--sidebar-w);
+  background: linear-gradient(180deg, var(--steel-800), #1a3344);
+  color: #e8f2f8;
+  padding: 1.25rem 0;
+  flex-shrink: 0;
+  box-shadow: var(--shadow);
+}
+
+.sidebar .brand {
+  padding: 0 1.25rem 1.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 0.75rem;
+}
+
+.sidebar nav a {
+  display: block;
+  padding: 0.65rem 1.25rem;
+  color: #c5d9e8;
+  text-decoration: none;
+  font-size: 0.92rem;
+  border-left: 3px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.sidebar nav a:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sidebar nav a.active {
+  background: rgba(90, 143, 176, 0.25);
+  border-left-color: var(--steel-200);
+  color: #fff;
+}
+
+.main {
+  flex: 1;
+  padding: 1.5rem 2rem 2.5rem;
+  overflow: auto;
+}
+
+.page-title {
+  margin: 0 0 1rem;
+  font-size: 1.35rem;
+  color: var(--steel-800);
+}
+
+.card {
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--steel-100);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 960px) {
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .layout {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+  }
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+  color: var(--steel-600);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--steel-200);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  margin-bottom: 0.85rem;
+}
+
+button,
+.btn {
+  background: var(--steel-600);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: var(--steel-200);
+  color: var(--steel-800);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+table.data th,
+table.data td {
+  border-bottom: 1px solid var(--steel-100);
+  padding: 0.55rem 0.4rem;
+  text-align: left;
+}
+
+table.data th {
+  color: var(--steel-600);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
+.badge.ok {
+  background: #d4efdf;
+  color: #1e6b43;
+}
+
+.badge.warn {
+  background: #fdebd0;
+  color: #9a6100;
+}
+
+.badge.err {
+  background: #fadbd8;
+  color: #922b21;
+}
+
+.wizard-steps {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.wizard-steps span {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--steel-100);
+  font-size: 0.8rem;
+}
+
+.wizard-steps span.current {
+  background: var(--steel-600);
+  color: #fff;
+}
+
+.wizard-steps span.done {
+  background: var(--accent);
+  color: #fff;
+}
+
+.alert {
+  padding: 0.65rem 0.85rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  font-size: 0.88rem;
+}
+
+.alert.error {
+  background: #fadbd8;
+  color: #7b241c;
+}
+
+.alert.ok {
+  background: #d5f5e3;
+  color: #186a3b;
+}
+
+.login-wrap {
+  max-width: 400px;
+  margin: 8vh auto;
+}
+
+.stat-tile {
+  text-align: center;
+  padding: 1rem;
+}
+
+.stat-tile .num {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--steel-600);
+}
+
+.stat-tile .lbl {
+  font-size: 0.82rem;
+  color: var(--steel-400);
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.user-chip {
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--steel-400);
+}
