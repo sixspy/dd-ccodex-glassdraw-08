@@ -141,6 +141,17 @@
       "inspected_at": "2026-04-03T10:00:00Z",
       "inspector_id": 2,
       "remark": "空读待复测"
+    },
+    {
+      "id": 3,
+      "sample_tube_no": "ST-T08-01",
+      "kiln_slot_code": "K-A01",
+      "measured_mm": 1.44,
+      "gauge_reading_ok": 1,
+      "sample_returned": 0,
+      "inspected_at": "2026-04-03T11:20:00Z",
+      "inspector_id": 2,
+      "remark": "T-08 试拉壁厚样未回"
     }
   ],
   "ship_lots": [
@@ -175,6 +186,22 @@
       "wrong_ship_flag": 0,
       "disposition": null,
       "updated_at": "2026-04-02T23:00:00Z"
+    },
+    {
+      "id": 3,
+      "lot_code": "T-08",
+      "run_id": 1,
+      "slot_id": 1,
+      "in_tube_count": 20,
+      "out_tube_count": 20,
+      "stress_checked": 0,
+      "stamp_applied": 0,
+      "trial_batch": 1,
+      "retail_tag": "retail",
+      "ship_status": "in_kiln",
+      "wrong_ship_flag": 0,
+      "disposition": null,
+      "updated_at": "2026-04-03T11:30:00Z"
     }
   ],
   "stress_stamps": [
@@ -187,6 +214,31 @@
       "stamper_id": 2
     }
   ],
+  "tag_audit": [
+    {
+      "id": 1,
+      "lot_id": 3,
+      "action": "intent",
+      "from_tag": "hold",
+      "to_tag": "retail",
+      "actor_id": 1,
+      "actor_name": "拉管一线甲班",
+      "release_id": null,
+      "created_at": "2026-04-03T11:25:00Z"
+    },
+    {
+      "id": 2,
+      "lot_id": 3,
+      "action": "promote",
+      "from_tag": "hold",
+      "to_tag": "retail",
+      "actor_id": 1,
+      "actor_name": "拉管一线甲班",
+      "release_id": null,
+      "created_at": "2026-04-03T11:30:00Z"
+    }
+  ],
+  "joint_releases": [],
   "shadow_holds": [],
   "mutex_events": []
 }

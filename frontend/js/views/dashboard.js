@@ -41,6 +41,8 @@
                 group("出窑", [
                   ["在窑批", d.shipping.in_kiln_lots],
                   ["已盖章", d.shipping.stamped_lots],
+                  ["可售批", d.shipping.sellable_lots],
+                  ["试拉可售", d.shipping.trial_sellable_lots],
                   ["窑位数", (d.shipping.slots || []).length],
                 ]),
               ]),

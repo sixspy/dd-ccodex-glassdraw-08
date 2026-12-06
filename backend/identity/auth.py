@@ -31,7 +31,12 @@ def verify_user(username: str, password: str) -> dict[str, Any] | None:
 
 def create_session(user: dict[str, Any]) -> str:
     token = secrets.token_urlsafe(32)
-    _SESSIONS[token] = {"user_id": user["id"], "username": user["username"], "role": user["role"]}
+    _SESSIONS[token] = {
+        "user_id": user["id"],
+        "username": user["username"],
+        "display_name": user.get("display_name") or user["username"],
+        "role": user["role"],
+    }
     return token
 
 

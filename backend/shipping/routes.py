@@ -91,8 +91,12 @@ def wrong_ship(lot_id: int, body: DispositionBody, authorization: str | None = H
 
 @router.patch("/lots/{lot_id}/retail")
 def retail(lot_id: int, body: RetailBody, authorization: str | None = Header(default=None)) -> dict:
-    _require_session(authorization)
-    result = ship_svc.set_retail_tag(lot_id, body.retail_tag)
+    session = _require_session(authorization)
+    try:
+        result = ship_svc.set_retail_tag(lot_id, body.retail_tag, session)
+    except Exception:
+        # 落库失败：正式零售标记零改（服务端已在事务内回滚）。
+        raise HTTPException(status_code=500, detail="零售标签落库失败，已整体回滚")
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("reason"))
     return result

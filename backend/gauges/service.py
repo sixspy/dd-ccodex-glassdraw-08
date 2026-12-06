@@ -92,13 +92,107 @@ def joint_inspection_summary() -> dict[str, Any]:
             conn,
             "SELECT AVG(measured_mm) AS a FROM wall_gauges WHERE measured_mm IS NOT NULL",
         )
+        releases = fetch_one(conn, "SELECT COUNT(*) AS c FROM joint_releases WHERE active = 1")
         return {
             "pending_samples": pending["c"] if pending else 0,
             "bad_reads": bad["c"] if bad else 0,
             "avg_wall_mm": round(avg["a"], 3) if avg and avg["a"] else None,
+            "active_releases": releases["c"] if releases else 0,
         }
     finally:
         conn.close()
+
+
+def list_releases() -> list[dict[str, Any]]:
+    conn = get_connection()
+    try:
+        return fetch_all(
+            conn,
+            "SELECT r.*, s.lot_code FROM joint_releases r"
+            " LEFT JOIN ship_lots s ON s.id = r.lot_id"
+            " ORDER BY r.id DESC LIMIT 200",
+        )
+    finally:
+        conn.close()
+
+
+def approve_joint_release(lot_id: int, approver: dict[str, Any]) -> dict[str, Any]:
+    """测厚联检放行核准。
+
+    放行记录落库 + 影子标签原子升正为可售，同一事务。无放行记录不得升正。
+    """
+    from backend.shipping import service as ship_svc
+
+    conn = get_connection()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        lot = fetch_one(conn, "SELECT * FROM ship_lots WHERE id = ?", (lot_id,))
+        if not lot:
+            conn.rollback()
+            return {"ok": False, "reason": "批次不存在"}
+
+        slot_code = _slot_code_for_lot(conn, lot)
+        gate = _joint_release_gate(conn, slot_code)
+        if not gate["ok"]:
+            conn.rollback()
+            return {"ok": False, "reason": gate["reason"]}
+
+        now = _utc_now()
+        conn.execute(
+            "INSERT INTO joint_releases (lot_id, kiln_slot_code, released_by_id, released_by_name,"
+            " released_at, remark, active) VALUES (?,?,?,?,?,?,1)",
+            (lot_id, slot_code, approver.get("user_id"), approver.get("display_name") or approver.get("username") or "",
+             now, "壁厚联检放行"),
+        )
+        release_id = int(conn.execute("SELECT last_insert_rowid() AS id").fetchone()["id"])
+
+        # 只有影子标签挂着可售意图时才升正；无意图则仅登记放行记录，不擅改正式零售栏。
+        if lot.get("retail_tag_shadow") == "retail":
+            ship_svc.promote_released_tag(conn, lot, release_id, approver)
+        conn.commit()
+        row = fetch_one(conn, "SELECT * FROM ship_lots WHERE id = ?", (lot_id,))
+        return {
+            "ok": True,
+            "release_id": release_id,
+            "promoted": row is not None and row.get("retail_tag") == "retail" and not row.get("retail_tag_shadow"),
+            "retail_tag": row.get("retail_tag") if row else None,
+            "lot": row,
+        }
+    finally:
+        conn.close()
+
+
+def _slot_code_for_lot(conn, lot: dict[str, Any]) -> str:
+    if lot.get("slot_id") is not None:
+        row = fetch_one(conn, "SELECT slot_code FROM kiln_slots WHERE id = ?", (lot["slot_id"],))
+        if row:
+            return row["slot_code"]
+    return ""
+
+
+def _joint_release_gate(conn, slot_code: str) -> dict[str, Any]:
+    if not slot_code:
+        return {"ok": False, "reason": "批次未挂窑位，无法放行联检"}
+    # 每个样管以最新一次读数判定（复测会追加新行，旧空读被最新读数取代）。
+    latest = fetch_all(
+        conn,
+        """
+        SELECT sample_tube_no, sample_returned, gauge_reading_ok, measured_mm
+        FROM wall_gauges g
+        WHERE kiln_slot_code = ?
+          AND id = (SELECT MAX(id) FROM wall_gauges x
+                    WHERE x.kiln_slot_code = g.kiln_slot_code
+                      AND x.sample_tube_no = g.sample_tube_no)
+        """,
+        (slot_code,),
+    )
+    if not latest:
+        return {"ok": False, "reason": "无联检样管记录，禁止放行"}
+    if any(not int(r["sample_returned"]) for r in latest):
+        return {"ok": False, "reason": "壁厚样未回，联检无从放行"}
+    if any(not int(r["gauge_reading_ok"]) or r["measured_mm"] is None for r in latest):
+        return {"ok": False, "reason": "测厚联检空读未复测，禁止放行"}
+    return {"ok": True}
 
 
 def gauge_table_enriched() -> list[dict[str, Any]]:

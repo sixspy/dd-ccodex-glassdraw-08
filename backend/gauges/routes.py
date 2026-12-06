@@ -16,6 +16,10 @@ class GaugeBody(BaseModel):
     gauge_reading_ok: bool = True
 
 
+class ReleaseBody(BaseModel):
+    lot_id: int
+
+
 @router.get("/wall")
 def wall_gauges(kiln_slot: str | None = None, authorization: str | None = Header(default=None)) -> dict:
     _require_session(authorization)
@@ -47,3 +51,18 @@ def sample_return(gauge_id: int, authorization: str | None = Header(default=None
 def summary(authorization: str | None = Header(default=None)) -> dict:
     _require_session(authorization)
     return gauge_svc.joint_inspection_summary()
+
+
+@router.get("/releases")
+def releases(authorization: str | None = Header(default=None)) -> dict:
+    _require_session(authorization)
+    return {"items": gauge_svc.list_releases()}
+
+
+@router.post("/releases")
+def approve_release(body: ReleaseBody, authorization: str | None = Header(default=None)) -> dict:
+    session = _require_session(authorization)
+    result = gauge_svc.approve_joint_release(body.lot_id, session)
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("reason"))
+    return result

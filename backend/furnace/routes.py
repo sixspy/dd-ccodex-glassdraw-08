@@ -19,6 +19,7 @@ class CreateRunBody(BaseModel):
     furnace_lane: str
     target_celsius: float
     draw_speed_mm_min: float = 12.0
+    batch_source: str = "production"
     notes: str = ""
 
 

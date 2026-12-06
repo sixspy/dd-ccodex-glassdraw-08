@@ -8,6 +8,7 @@
       const steps = ["选择炉线", "设定目标炉温", "拉速与备注", "开次确认"];
       const form = ref({
         furnace_lane: "一号线",
+        batch_source: "production",
         target_celsius: 1210,
         draw_speed_mm_min: 14,
         notes: "",
@@ -54,6 +55,7 @@
             furnace_lane: form.value.furnace_lane,
             target_celsius: form.value.target_celsius,
             draw_speed_mm_min: form.value.draw_speed_mm_min,
+            batch_source: form.value.batch_source,
             notes: form.value.notes,
           });
           message.value = "已开立机次：" + (res.run && res.run.run_code);
@@ -81,6 +83,20 @@
               ["一号线", "二号线", "三号线"].map(function (l) {
                 return h("option", { value: l }, l);
               })
+            ),
+            h("label", {}, "批次来源"),
+            h(
+              "select",
+              {
+                value: form.value.batch_source,
+                onChange: function (e) {
+                  form.value.batch_source = e.target.value;
+                },
+              },
+              [
+                h("option", { value: "production" }, "量产"),
+                h("option", { value: "trial" }, "试拉"),
+              ]
             ),
           ];
         }
@@ -124,6 +140,7 @@
             { class: "data" },
             h("tbody", {}, [
               row("炉线", form.value.furnace_lane),
+              row("批次来源", form.value.batch_source === "trial" ? "试拉" : "量产"),
               row("目标炉温", form.value.target_celsius + " ℃"),
               row("拉速", form.value.draw_speed_mm_min + " mm/min"),
               row("备注", form.value.notes || "—"),
@@ -167,6 +184,7 @@
                 h("tr", {}, [
                   h("th", {}, "机次号"),
                   h("th", {}, "炉线"),
+                  h("th", {}, "批次来源"),
                   h("th", {}, "目标温"),
                   h("th", {}, "峰值"),
                   h("th", {}, "状态"),
@@ -179,6 +197,7 @@
                   return h("tr", { key: r.id }, [
                     h("td", {}, r.run_code),
                     h("td", {}, r.furnace_lane),
+                    h("td", {}, r.batch_source === "trial" ? "试拉" : "量产"),
                     h("td", {}, r.target_celsius),
                     h("td", {}, r.actual_peak_celsius != null ? r.actual_peak_celsius : "—"),
                     h("td", {}, r.batch_status),

@@ -122,6 +122,21 @@
           body: JSON.stringify({ out_tube_count }),
         });
       },
+      setRetail(lotId, retail_tag) {
+        return request("/api/v1/shipping/lots/" + lotId + "/retail", {
+          method: "PATCH",
+          body: JSON.stringify({ retail_tag }),
+        });
+      },
+      releases() {
+        return request("/api/v1/gauges/releases");
+      },
+      approveRelease(lotId) {
+        return request("/api/v1/gauges/releases", {
+          method: "POST",
+          body: JSON.stringify({ lot_id: lotId }),
+        });
+      },
       stats() {
         return request("/api/v1/shipping/stats");
       },

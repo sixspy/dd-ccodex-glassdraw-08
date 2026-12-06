@@ -74,13 +74,14 @@ def create_run_draft(payload: dict[str, Any], operator_id: int) -> dict[str, Any
             return {"ok": False, "cuts": blocking}
         conn.execute(
             "INSERT INTO furnace_runs (run_code, furnace_lane, target_celsius, draw_speed_mm_min,"
-            " batch_status, maint_plate_on, operator_id, notes, opened_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?)",
+            " batch_source, batch_status, maint_plate_on, operator_id, notes, opened_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
             (
                 code,
                 lane,
                 float(payload["target_celsius"]),
                 float(payload.get("draw_speed_mm_min", 12.0)),
+                "trial" if str(payload.get("batch_source", "")).lower() in ("trial", "试拉") else "production",
                 "active",
                 0,
                 operator_id,

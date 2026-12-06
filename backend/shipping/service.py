@@ -20,8 +20,8 @@ def list_lots(status: str | None = None) -> list[dict[str, Any]]:
         LEFT JOIN furnace_runs r ON r.id = l.run_id
         """
         if status:
-            return fetch_all(conn, sql + " WHERE l.ship_status = ? ORDER BY l.id DESC", (status,))
-        return fetch_all(conn, sql + " ORDER BY l.id DESC LIMIT 200")
+            return [_enrich_lot(r) for r in fetch_all(conn, sql + " WHERE l.ship_status = ? ORDER BY l.id DESC", (status,))]
+        return [_enrich_lot(r) for r in fetch_all(conn, sql + " ORDER BY l.id DESC LIMIT 200")]
     finally:
         conn.close()
 
@@ -54,6 +54,11 @@ def create_ship_lot(payload: dict[str, Any]) -> dict[str, Any]:
     conn = get_connection()
     try:
         code = payload.get("lot_code") or _next_lot_code(conn)
+        trial = int(payload.get("trial_batch", 0))
+        requested_tag = payload.get("retail_tag", "hold")
+        # 试拉批次不得以量产可售建档：可售只能经联检放行后升正。
+        if trial and requested_tag == "retail":
+            requested_tag = "hold"
         conn.execute(
             "INSERT INTO ship_lots (lot_code, run_id, slot_id, in_tube_count, out_tube_count,"
             " stress_checked, stamp_applied, trial_batch, retail_tag, ship_status, updated_at)"
@@ -67,7 +72,7 @@ def create_ship_lot(payload: dict[str, Any]) -> dict[str, Any]:
                 0,
                 0,
                 int(payload.get("trial_batch", 0)),
-                payload.get("retail_tag", "hold"),
+                requested_tag,
                 "in_kiln",
                 _utc_now(),
             ),
@@ -191,7 +196,12 @@ def wrong_ship_disposition(lot_id: int, mode: str) -> dict[str, Any]:
         conn.close()
 
 
-def set_retail_tag(lot_id: int, tag: str) -> dict[str, Any]:
+def set_retail_tag(lot_id: int, tag: str, actor: dict[str, Any] | None = None) -> dict[str, Any]:
+    """库页零售标签保存（甲写法，单事务）。
+
+    - 试拉批次 + 可售：正式零售栏**不改**，只写影子意图，等联检放行核准后升正。
+    - 同事务写 tag_audit 留痕；任一失败整体回滚，正式零售标记零改。
+    """
     lot = _get_lot(lot_id)
     if not lot:
         return {"ok": False, "reason": "批次不存在"}
@@ -199,14 +209,129 @@ def set_retail_tag(lot_id: int, tag: str) -> dict[str, Any]:
     if trial and tag == "retail":
         cuts = run_cut_checks("ship_lot", {"trial_retail_mismatch": 1})
         if any(c.get("block") for c in cuts):
-            return {"ok": False, "reason": "试拉批次被库页标成量产可售"}
+            # 试拉可售只能留在影子标签上，不得写正式零售栏。
+            return _write_shadow_intent(lot, actor)
+    return _write_official_tag(lot, tag, actor)
+
+
+def _write_shadow_intent(lot: dict[str, Any], actor: dict[str, Any] | None) -> dict[str, Any]:
     conn = get_connection()
     try:
-        conn.execute("UPDATE ship_lots SET retail_tag = ?, updated_at = ? WHERE id = ?", (tag, _utc_now(), lot_id))
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            # 事务内重读：若放行核准已先落库，则本笔直接原子升正，避免
+            # “已放行却仍挂影子待放行”的半截状态。
+            release_id = _active_release_id(conn, lot["id"])
+            if release_id is not None:
+                # 放行已先落库：本笔直接升正为可售（无需再挂影子），
+                # 仍同事务留痕，保证不出现半截状态。
+                fresh = fetch_one(conn, "SELECT * FROM ship_lots WHERE id = ?", (lot["id"],))
+                conn.execute(
+                    "UPDATE ship_lots SET retail_tag = 'retail', retail_tag_shadow = NULL,"
+                    " pending_release = 0, updated_at = ? WHERE id = ?",
+                    (_utc_now(), lot["id"]),
+                )
+                _insert_tag_audit(
+                    conn, lot["id"], "promote", fresh.get("retail_tag"), "retail", actor, release_id
+                )
+            else:
+                conn.execute(
+                    "UPDATE ship_lots SET retail_tag_shadow = ?, pending_release = 1, updated_at = ? WHERE id = ?",
+                    ("retail", _utc_now(), lot["id"]),
+                )
+                _insert_tag_audit(conn, lot["id"], "intent", lot.get("retail_tag"), "retail", actor, None)
+        except Exception:
+            conn.rollback()
+            raise
         conn.commit()
-        return {"ok": True}
+        row = fetch_one(conn, "SELECT * FROM ship_lots WHERE id = ?", (lot["id"],))
+        return {"ok": True, "lot": row, "retail_tag": row["retail_tag"], "retail_tag_shadow": row["retail_tag_shadow"], "pending_release": bool(row["pending_release"])}
     finally:
         conn.close()
+
+
+def _active_release_id(conn, lot_id: int) -> int | None:
+    row = fetch_one(
+        conn,
+        "SELECT id FROM joint_releases WHERE lot_id = ? AND active = 1 ORDER BY id DESC LIMIT 1",
+        (lot_id,),
+    )
+    return int(row["id"]) if row else None
+
+
+def _write_official_tag(lot: dict[str, Any], tag: str, actor: dict[str, Any] | None) -> dict[str, Any]:
+    conn = get_connection()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            # 正式零售栏与影子意图不得并存：落正式标签即清空影子待放行。
+            conn.execute(
+                "UPDATE ship_lots SET retail_tag = ?, retail_tag_shadow = NULL, pending_release = 0,"
+                " updated_at = ? WHERE id = ?",
+                (tag, _utc_now(), lot["id"]),
+            )
+            _insert_tag_audit(conn, lot["id"], "set", lot.get("retail_tag"), tag, actor, None)
+        except Exception:
+            conn.rollback()
+            raise
+        conn.commit()
+        row = fetch_one(conn, "SELECT * FROM ship_lots WHERE id = ?", (lot["id"],))
+        return {"ok": True, "lot": row, "retail_tag": row["retail_tag"], "retail_tag_shadow": row["retail_tag_shadow"], "pending_release": bool(row["pending_release"])}
+    finally:
+        conn.close()
+
+
+def _insert_tag_audit(conn, lot_id: int, action: str, from_tag: str | None, to_tag: str | None,
+                      actor: dict[str, Any] | None, release_id: int | None) -> None:
+    conn.execute(
+        "INSERT INTO tag_audit (lot_id, action, from_tag, to_tag, actor_id, actor_name, release_id, created_at)"
+        " VALUES (?,?,?,?,?,?,?,?)",
+        (
+            lot_id,
+            action,
+            from_tag,
+            to_tag,
+            (actor or {}).get("user_id"),
+            (actor or {}).get("display_name") or (actor or {}).get("username") or "",
+            release_id,
+            _utc_now(),
+        ),
+    )
+
+
+def promote_released_tag(conn, lot: dict[str, Any], release_id: int, actor: dict[str, Any] | None) -> None:
+    """放行核准后在同一事务内把影子标签原子升正为可售。
+
+    调用方保证本函数运行在已开启的 release 事务里。
+    """
+    shadow = lot.get("retail_tag_shadow")
+    if shadow != "retail":
+        return
+    conn.execute(
+        "UPDATE ship_lots SET retail_tag = 'retail', retail_tag_shadow = NULL, pending_release = 0,"
+        " updated_at = ? WHERE id = ?",
+        (_utc_now(), lot["id"]),
+    )
+    _insert_tag_audit(conn, lot["id"], "promote", lot.get("retail_tag"), "retail", actor, release_id)
+
+
+def _retail_display(lot: dict[str, Any]) -> tuple[str, str]:
+    """页面零售角的口径：试拉未放行一律显示试拉。"""
+    if int(lot.get("trial_batch", 0)) and lot.get("retail_tag") != "retail":
+        return "trial", "试拉·待放行"
+    if lot.get("retail_tag") == "retail":
+        return "retail", "量产可售"
+    if lot.get("pending_release"):
+        return "trial", "试拉·待放行"
+    return "hold", "待定"
+
+
+def _enrich_lot(lot: dict[str, Any]) -> dict[str, Any]:
+    display, label = _retail_display(lot)
+    lot["retail_display"] = display
+    lot["retail_display_label"] = label
+    lot["pending_release"] = bool(lot.get("pending_release"))
+    return lot
 
 
 def shipping_dashboard() -> dict[str, Any]:
@@ -215,10 +340,26 @@ def shipping_dashboard() -> dict[str, Any]:
         stamped = fetch_one(conn, "SELECT COUNT(*) AS c FROM ship_lots WHERE stamp_applied = 1")
         in_kiln = fetch_one(conn, "SELECT COUNT(*) AS c FROM ship_lots WHERE ship_status = 'in_kiln'")
         slots = fetch_all(conn, "SELECT slot_code, occupied_count, capacity_tubes FROM kiln_slots")
+        # 可售数只认正式零售栏 = retail 且无影子待放行的批次；试拉未放行不计。
+        sellable = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS c FROM ship_lots"
+            " WHERE retail_tag = 'retail' AND retail_tag_shadow IS NULL AND pending_release = 0",
+        )
+        trial_sellable = fetch_one(
+            conn,
+            "SELECT COUNT(*) AS c FROM ship_lots"
+            " WHERE trial_batch = 1 AND retail_tag = 'retail' AND retail_tag_shadow IS NULL"
+            " AND pending_release = 0",
+        )
+        lots = [_enrich_lot(r) for r in fetch_all(conn, "SELECT * FROM ship_lots ORDER BY id DESC LIMIT 200")]
         return {
             "stamped_lots": stamped["c"] if stamped else 0,
             "in_kiln_lots": in_kiln["c"] if in_kiln else 0,
             "slots": slots,
+            "sellable_lots": sellable["c"] if sellable else 0,
+            "trial_sellable_lots": trial_sellable["c"] if trial_sellable else 0,
+            "lots": lots,
         }
     finally:
         conn.close()

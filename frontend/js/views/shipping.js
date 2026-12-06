@@ -38,6 +38,17 @@
         }
       }
 
+      async function saveRetail(tag) {
+        err.value = "";
+        try {
+          const res = await GlassApi.shipping.setRetail(selectedId.value, tag);
+          ok.value = res.pending_release ? "试拉可售已留影子，待联检放行" : "零售标签已保存";
+          await load();
+        } catch (e) {
+          err.value = e.message;
+        }
+      }
+
       async function alignOut() {
         err.value = "";
         try {
@@ -86,6 +97,8 @@
               h("button", { class: "secondary", onClick: doStress }, "登记应力"),
               h("button", { onClick: alignOut }, "对齐支数"),
               h("button", { onClick: doStamp }, "盖合格章"),
+              h("button", { class: "secondary", onClick: function () { saveRetail("retail"); } }, "标可售"),
+              h("button", { class: "secondary", onClick: function () { saveRetail("hold"); } }, "撤回可售"),
             ]),
           ]),
           h("div", { class: "card" }, [
@@ -99,6 +112,7 @@
                   h("th", {}, "出窑"),
                   h("th", {}, "应力"),
                   h("th", {}, "合格章"),
+                  h("th", {}, "零售角"),
                   h("th", {}, "状态"),
                 ]),
               ]),
@@ -112,6 +126,11 @@
                     h("td", {}, l.out_tube_count != null ? l.out_tube_count : "—"),
                     h("td", {}, l.stress_checked ? "已检" : "未检"),
                     h("td", {}, l.stamp_applied ? "已盖" : "未盖"),
+                    h(
+                      "td",
+                      { class: l.retail_display === "trial" ? "retail-trial" : "" },
+                      l.retail_display_label || (l.trial_batch ? "试拉" : l.retail_tag)
+                    ),
                     h("td", {}, l.ship_status),
                   ]);
                 })
